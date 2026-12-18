@@ -1,0 +1,19 @@
+# 檢查：JS 語法、i18n JSON 格式與鍵值是否齊全。不做任何部署。
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JS 語法檢查
+        run: for f in js/*.js sw.js; do node --check "$f"; done
+      - name: i18n 檢查
+        run: node scripts/check-i18n.mjs

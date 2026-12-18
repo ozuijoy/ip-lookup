@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-Hant-TW" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>IP 地址詳情查詢</title>
+  <meta name="description" content="免註冊、免 API Key 的 IP 地址詳情與純淨度查詢工具，支援多語言。">
+  <meta name="theme-color" content="#0f766e">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://flagcdn.com; frame-src https://www.openstreetmap.org; connect-src 'self' https://www.cloudflare.com https://1.1.1.1 https://one.one.one.one https://ipwho.is https://api.ipquery.io https://get.geojs.io https://free.freeipapi.com https://ipinfo.io https://www.iplocate.io https://cloudflare-dns.com https://dns.google; upgrade-insecure-requests">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="28" height="28">
+      <div>
+        <h1 data-i18n="appTitle">IP 地址詳情查詢</h1>
+        <p class="sub" data-i18n="appSubtitle">免註冊・免 API Key・即時查詢</p>
+      </div>
+    </div>
+    <div class="controls">
+      <label class="sr-only" for="lang" data-i18n="language">語言</label>
+      <select id="lang" aria-label="Language"></select>
+      <button id="themeBtn" class="icon-btn" type="button" aria-label="Theme" title="">
+        <span id="themeIcon" aria-hidden="true">◐</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="offlineBar" class="offline-bar" hidden data-i18n="offline">目前離線，顯示的是上次的結果。</div>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <form id="queryForm" class="card query" autocomplete="off">
+        <label for="ipInput" class="label" data-i18n="query">查詢指定 IP</label>
+        <div class="row">
+          <input id="ipInput" name="ip" type="text" inputmode="text" spellcheck="false" data-i18n-placeholder="queryPlaceholder" placeholder="例如 8.8.8.8 或 2606:4700::1111">
+          <button type="submit" class="btn primary" data-i18n="search">查詢</button>
+        </div>
+        <div class="row gap">
+          <button type="button" id="myIpBtn" class="btn" data-i18n="myIp">我的 IP</button>
+          <button type="button" id="refreshBtn" class="btn" data-i18n="refresh">重新查詢</button>
+        </div>
+        <p id="formError" class="error-text" role="alert" hidden></p>
+      </form>
+
+      <section class="card history">
+        <div class="card-head">
+          <h2 data-i18n="history">查詢歷史</h2>
+          <button type="button" id="clearHistory" class="link-btn" data-i18n="clearHistory">清除</button>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="privacyMode">
+          <span data-i18n="privacyMode">隱私模式</span>
+        </label>
+        <p class="hint" data-i18n="privacyModeHint">開啟後不記錄查詢歷史。</p>
+        <ul id="historyList" class="history-list"></ul>
+      </section>
+    </aside>
+
+    <section class="content">
+      <nav class="tabs" role="tablist">
+        <button role="tab" class="tab active" data-tab="details" aria-selected="true" data-i18n="tabDetails">詳細資料</button>
+        <button role="tab" class="tab" data-tab="purity" aria-selected="false" data-i18n="tabPurity">純淨度檢測</button>
+        <button role="tab" class="tab" data-tab="batch" aria-selected="false" data-i18n="tabBatch">批量查詢</button>
+      </nav>
+
+      <!-- 詳細資料 -->
+      <div id="panel-details" class="panel" role="tabpanel">
+        <div class="card hero">
+          <div class="hero-main">
+            <img id="flag" class="flag" alt="" hidden>
+            <div>
+              <div class="hero-ip" id="heroIp">—</div>
+              <div class="hero-loc" id="heroLoc"></div>
+            </div>
+          </div>
+          <div class="hero-actions">
+            <button type="button" id="copyIp" class="btn" data-i18n="copyIp">複製 IP</button>
+            <button type="button" id="copyAll" class="btn" data-i18n="copyAll">複製全部</button>
+            <button type="button" id="shareBtn" class="btn" data-i18n="share">分享連結</button>
+          </div>
+          <div id="status" class="status" aria-live="polite"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 data-i18n="tabDetails">詳細資料</h2>
+            <div class="seg" role="group">
+              <button type="button" class="seg-btn active" data-view="cards" data-i18n="viewCards">卡片</button>
+              <button type="button" class="seg-btn" data-view="table" data-i18n="viewTable">表格</button>
+            </div>
+          </div>
+          <div id="fields" class="fields cards"></div>
+          <p class="hint" id="sourceLine"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 data-i18n="map">地圖</h2>
+            <div class="map-links">
+              <a id="gmapLink" target="_blank" rel="noopener" data-i18n="openGoogleMaps">Google 地圖</a>
+              <a id="osmLink" target="_blank" rel="noopener" data-i18n="openOsm">OpenStreetMap</a>
+            </div>
+          </div>
+          <div class="map-wrap">
+            <iframe id="mapFrame" title="map" referrerpolicy="no-referrer"></iframe>
+            <div id="mapEmpty" class="map-empty" data-i18n="mapEmpty">沒有座標資料</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 純淨度 -->
+      <div id="panel-purity" class="panel" role="tabpanel" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2 data-i18n="purity">IP 純淨度</h2>
+            <button type="button" id="purityRun" class="btn primary" data-i18n="purityRun">開始檢測</button>
+          </div>
+          <div class="purity-summary">
+            <div class="gauge" id="gauge"><span id="gaugeNum">—</span><small>/100</small></div>
+            <div>
+              <div class="purity-level" id="purityLevel">—</div>
+              <div class="purity-ip" id="purityIp"></div>
+              <p class="hint" data-i18n="purityNote">各資料庫判定標準不同，結果僅供參考。</p>
+            </div>
+          </div>
+        </div>
+        <div id="puritySources" class="source-grid"></div>
+        <div class="card">
+          <h2 data-i18n="dnsblTitle">黑名單（DNSBL）</h2>
+          <div class="table-wrap">
+            <table class="tbl" id="dnsblTable">
+              <thead><tr><th data-i18n="list">清單</th><th data-i18n="result">結果</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 批量 -->
+      <div id="panel-batch" class="panel" role="tabpanel" hidden>
+        <div class="card">
+          <h2 data-i18n="tabBatch">批量查詢</h2>
+          <p class="hint" data-i18n="batchHint">每行一個 IP，或以逗號、空白分隔，最多 50 個。</p>
+          <textarea id="batchInput" rows="6" spellcheck="false" data-i18n-placeholder="batchPlaceholder" placeholder="8.8.8.8&#10;1.1.1.1"></textarea>
+          <div class="row gap">
+            <button type="button" id="batchRun" class="btn primary" data-i18n="batchRun">開始查詢</button>
+            <button type="button" id="batchExport" class="btn" data-i18n="batchExport">匯出 CSV</button>
+            <span id="batchProgress" class="hint"></span>
+          </div>
+          <div class="table-wrap">
+            <table class="tbl" id="batchTable">
+              <thead><tr>
+                <th data-i18n="f_ip">IP</th><th data-i18n="f_country">國家</th><th data-i18n="f_city">城市</th>
+                <th data-i18n="f_asn">ASN</th><th data-i18n="f_org">組織</th><th data-i18n="f_timezone">時區</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p data-i18n="footerNote">資料即時取自公開介面，本站不儲存任何查詢。</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/sources.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
